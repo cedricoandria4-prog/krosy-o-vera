@@ -1,0 +1,16 @@
+{
+  "name": "Krosy O vera",
+  "short_name": "Krosy",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#0e0e12",
+  "theme_color": "#0e0e12",
+  "orientation": "landscape",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

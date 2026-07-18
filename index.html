@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Krosy 'O vera par Cedrico</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050505;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Écran d'ouverture (Splash Screen) */
+        #splash-screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #0e0e12;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            transition: opacity 0.5s ease;
+        }
+        .splash-logo {
+            width: 100px;
+            height: 100px;
+            background: #00ffcc;
+            border-radius: 24px;
+            box-shadow: 0 0 30px rgba(0, 255, 204, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 40px;
+            color: #0e0e12;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+        .loader-bar {
+            width: 200px;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        .loader-fill {
+            width: 0%;
+            height: 100%;
+            background: #ff0055;
+            animation: loadProgress 2.5s forwards ease-in-out;
+        }
+        @keyframes loadProgress {
+            to { width: 100%; }
+        }
+
+        /* Menu UI en jeu */
+        #ui {
+            position: absolute;
+            top: 20px; left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+            color: #fff;
+            font-size: 16px;
+            font-weight: bold;
+            text-shadow: 0 0 10px rgba(0,255,255,0.5);
+            pointer-events: none;
+            z-index: 10;
+        }
+        .stat-box span { color: #00ffc8; }
+
+        /* Bouton Pause permanent en jeu */
+        #pause-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 45px;
+            height: 45px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid #00ffcc;
+            border-radius: 50%;
+            color: #00ffcc;
+            font-weight: bold;
+            font-size: 16px;
+            cursor: pointer;
+            z-index: 30;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Écrans de menu (Interface utilisateur) */
+        .screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(24, 24, 24, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            padding: 20px;
+        }
+        .hidden { display: none !important; }
+        
+        h1 {
+            color: #ff0055;
+            font-size: 42px;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 0 0 20px rgba(255, 0, 85, 0.6);
+            text-align: center;
+        }
+        p {
+            color: #ccc;
+            font-size: 15px;
+            margin-bottom: 20px;
+            text-align: center;
+            max-width: 400px;
+            line-height: 1.5;
+        }
+        .btn-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 10px;
+        }
+        button {
+            background: transparent;
+            border: 2px solid #00ffcc;
+            color: #00ffcc;
+            padding: 12px 30px;
+            font-size: 16px;
+            font-weight: bold;
+            text-transform: uppercase;
+            cursor: pointer;
+            border-radius: 5px;
+            box-shadow: 0 0 15px rgba(0, 255, 204, 0.2);
+            transition: all 0.1s ease;
+        }
+        button.danger {
+            border-color: #ff0055;
+            color: #ff0055;
+        }
+
+        /* Effet visuel pour la sélection par manette */
+        button.gamepad-selected {
+            border-color: #ffcc00 !important;
+            color: #ffcc00 !important;
+            box-shadow: 0 0 25px rgba(255, 204, 0, 0.6) !important;
+            transform: scale(1.08);
+        }
+
+        #score-container {
+            font-size: 22px;
+            color: #fff;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        #new-record {
+            color: #ffcc00;
+            font-weight: bold;
+            font-size: 24px;
+            margin-top: 10px;
+            animation: pulse 1s infinite alternate;
+        }
+        @keyframes pulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.05); }
+        }
+
+        /* Configuration Joysticks Mobiles (Gauche: Direction, Droite: Caméra) */
+        .joystick-container {
+            position: absolute;
+            bottom: 40px;
+            width: 120px;
+            height: 120px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 2px solid rgba(0, 255, 204, 0.15);
+            border-radius: 50%;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            z-index: 15;
+        }
+        .joystick-knob {
+            position: absolute;
+            top: 40px; left: 40px;
+            width: 40px; height: 40px;
+            background: #00ffcc;
+            border-radius: 50%;
+            box-shadow: 0 0 15px #00ffcc;
+        }
+        #joy-right { right: 40px; } /* Caméra */
+        #joy-left { left: 40px; }   /* Direction */
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <!-- Interface d'ouverture / Splash Screen -->
+    <div id="splash-screen">
+        <div class="splash-logo">K</div>
+        <h1 style="font-size: 28px;">Krosy 'O vera</h1>
+        <div class="loader-bar"><div class="loader-fill"></div></div>
+    </div>
+
+    <!-- Interface en cours de jeu -->
+    <div id="ui">
+        <div class="stat-box">Temps : <span id="time-val">0</span>s</div>
+        <div class="stat-box">Record : <span id="best-val">0</span>s</div>
+        <div class="stat-box">Boules : <span id="cube-count">0</span></div>
+    </div>
+    <button id="pause-btn" class="hidden">║</button>
+
+    <!-- Écran Principal / Accueil -->
+    <div id="start-screen" class="screen hidden">
+        <h1>Krosy 'O vera</h1>
+        <p>Esquivez les boules qui surgissent des trous à rat.</p>
+        <div class="btn-group">
+            <button id="start-btn">Jouer</button>
+            <button id="exit-menu-btn" class="danger">Quitter</button>
+        </div>
+    </div>
+
+    <!-- Écran de Pause -->
+    <div id="pause-screen" class="screen hidden">
+        <h1>PAUSE</h1>
+        <p>Le jeu est suspendu.</p>
+        <div class="btn-group">
+            <button id="resume-btn">Reprendre</button>
+            <button id="quit-btn" class="danger">Quitter</button>
+        </div>
+    </div>
+
+    <!-- Écran de Confirmation de Quitter -->
+    <div id="confirm-screen" class="screen hidden">
+        <h1 style="font-size: 32px;">Quitter le jeu ?</h1>
+        <p>Votre progression en cours ne sera pas sauvegardée.</p>
+        <div class="btn-group">
+            <button id="confirm-yes" class="danger">Oui</button>
+            <button id="confirm-no">Non</button>
+        </div>
+    </div>
+
+    <!-- Écran de Game Over -->
+    <div id="gameover-screen" class="screen hidden">
+        <h1>Gay Movera Tena!</h1>
+        <div id="score-container">
+            <div>Survie : <span id="final-time" style="color:#00ffcc;">0</span>s</div>
+            <div>Meilleur score : <span id="final-best" style="color:#ffcc00;">0</span>s</div>
+            <div id="new-record" class="hidden">★ NOUVEAU RECORD ! ★</div>
+        </div>
+        <div class="btn-group">
+            <button id="restart-btn">Réessayer</button>
+            <button id="gameover-quit-btn" class="danger">Quitter</button>
+        </div>
+    </div>
+
+    <!-- Tactile mobile -->
+    <div id="joy-left" class="joystick-container"><div class="joystick-knob"></div></div>
+    <div id="joy-right" class="joystick-container"><div class="joystick-knob"></div></div>
+
+    <div id="canvas-container"></div>
+
+    <script>
+        // Enregistrement obligatoire du Service Worker PWA pour le mode plein écran Chrome mobile
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js').catch(err => console.log(err));
+        }
+
+        const ARENA_SIZE = 100;
+        let scene, camera, renderer;
+        let player, enemies = [];
+        let walls = {}; 
+        let spawnPortals = []; 
+        let holes = []; 
+        
+        let keys = { w: false, a: false, s: false, d: false, ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false };
+        let touchLeft = { active: false, id: -1, startX: 0, startY: 0, moveX: 0, moveY: 0 };
+        let touchRight = { active: false, id: -1, startX: 0, startY: 0, moveX: 0, moveY: 0 };
+        
+        let gameState = "SPLASH"; 
+        let gameTimeOffset = 0; 
+        let pauseTimeStart = 0;
+        let startTime = 0;
+        let survivalTime = 0;
+        let bestScore = parseInt(localStorage.getItem('krosy_best_score')) || 0;
+        let isNewRecord = false;
+        let lastSpawnTime = 0;
+        let spawnInterval = 2200; 
+        let enemyBaseSpeed = 0.1;
+        let lastHoleTime = 0;
+
+        let cameraAngleX = 0; 
+        let cameraAngleY = 0.5; 
+        const cameraDistance = 25;
+
+        // Variables pour la navigation manette PC
+        let currentMenuButtons = [];
+        let menuSelectedIndex = 0;
+        let inputStickReset = true;
+        let inputButtonReset = true;
+
+        // Éléments DOM
+        const splashScreen = document.getElementById('splash-screen');
+        const startScreen = document.getElementById('start-screen');
+        const pauseScreen = document.getElementById('pause-screen');
+        const confirmScreen = document.getElementById('confirm-screen');
+        const gameoverScreen = document.getElementById('gameover-screen');
+        const pauseBtn = document.getElementById('pause-btn');
+        
+        const timeVal = document.getElementById('time-val');
+        const bestVal = document.getElementById('best-val');
+        const cubeCount = document.getElementById('cube-count');
+        const finalTime = document.getElementById('final-time');
+        const finalBest = document.getElementById('final-best');
+        const newRecordText = document.getElementById('new-record');
+        
+        const joyLeftEl = document.getElementById('joy-left');
+        const joyRightEl = document.getElementById('joy-right');
+        
+        let previousState = "START"; 
+
+        bestVal.innerText = bestScore;
+
+        // Gestion automatique de l'écran d'ouverture (2.5 secondes)
+        setTimeout(() => {
+            splashScreen.style.opacity = '0';
+            setTimeout(() => {
+                splashScreen.classList.add('hidden');
+                changeMenuState("START");
+                startScreen.classList.remove('hidden');
+            }, 500);
+        }, 2500);
+
+        init3D();
+        setupMobileControls();
+        setupMenuEvents();
+        animate();
+
+        function createWoodTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512; canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#5a3d28'; ctx.fillRect(0, 0, 512, 512);
+            const rows = 16; const rowHeight = 512 / rows;
+            for(let i=0; i<rows; i++) {
+                ctx.fillStyle = `rgba(30, 15, 5, ${Math.random() * 0.15})`;
+                ctx.fillRect(0, i * rowHeight, 512, rowHeight);
+                ctx.strokeStyle = '#2d1d13'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(0, i * rowHeight); ctx.lineTo(512, i * rowHeight); ctx.stroke();
+                ctx.lineWidth = 1;
+                for(let j = (i%2)*64; j < 512; j += 128) {
+                    ctx.beginPath(); ctx.moveTo(j, i * rowHeight); ctx.lineTo(j, (i+1) * rowHeight); ctx.stroke();
+                }
+            }
+            for (let k = 0; k < 400; k++) {
+                ctx.fillStyle = `rgba(255, 255, 255, ${Math.random() * 0.03})`;
+                ctx.fillRect(Math.random() * 512, Math.random() * 512, Math.random() * 60 + 20, 1);
+            }
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping; texture.wrapT = THREE.RepeatWrapping;
+            texture.repeat.set(8, 8);
+            return texture;
+        }
+
+        function init3D() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0e0e12);
+            scene.fog = new THREE.FogExp2(0x0e0e12, 0.012);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            container.appendChild(renderer.domElement);
+
+            scene.add(new THREE.AmbientLight(0xffffff, 0.45));
+            const dirLight = new THREE.DirectionalLight(0xfff5ea, 0.75);
+            dirLight.position.set(30, 50, 20);
+            dirLight.castShadow = true;
+            scene.add(dirLight);
+
+            const woodTexture = createWoodTexture();
+            const floorMat = new THREE.MeshStandardMaterial({ map: woodTexture, roughness: 0.35 });
+            const floor = new THREE.Mesh(new THREE.PlaneGeometry(ARENA_SIZE, ARENA_SIZE), floorMat);
+            floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
+            scene.add(floor);
+
+            const wallHeight = 16; const wallThickness = 2;
+            const createWallMaterial = () => new THREE.MeshStandardMaterial({ color: 0x44444a, roughness: 0.7, transparent: true, opacity: 1.0 });
+
+            walls.north = new THREE.Mesh(new THREE.BoxGeometry(ARENA_SIZE + 4, wallHeight, wallThickness), createWallMaterial());
+            walls.north.position.set(0, wallHeight/2, -ARENA_SIZE/2 - wallThickness/2); scene.add(walls.north);
+
+            walls.south = new THREE.Mesh(new THREE.BoxGeometry(ARENA_SIZE + 4, wallHeight, wallThickness), createWallMaterial());
+            walls.south.position.set(0, wallHeight/2, ARENA_SIZE/2 + wallThickness/2); scene.add(walls.south);
+
+            walls.east = new THREE.Mesh(new THREE.BoxGeometry(wallThickness, wallHeight, ARENA_SIZE), createWallMaterial());
+            walls.east.position.set(ARENA_SIZE/2 + wallThickness/2, wallHeight/2, 0); scene.add(walls.east);
+
+            walls.west = new THREE.Mesh(new THREE.BoxGeometry(wallThickness, wallHeight, ARENA_SIZE), createWallMaterial());
+            walls.west.position.set(-ARENA_SIZE/2 - wallThickness/2, wallHeight/2, 0); scene.add(walls.west);
+
+            const doorW = 5; const doorH = 4; const doorD = 0.2;
+            const doorMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+            const offset = ARENA_SIZE / 4;
+
+            const portalConfigs = [
+                { pos: new THREE.Vector3(-offset, doorH/2, -ARENA_SIZE/2), size: [doorW, doorH, doorD] },
+                { pos: new THREE.Vector3(offset, doorH/2, -ARENA_SIZE/2), size: [doorW, doorH, doorD] },
+                { pos: new THREE.Vector3(-offset, doorH/2, ARENA_SIZE/2), size: [doorW, doorH, doorD] },
+                { pos: new THREE.Vector3(offset, doorH/2, ARENA_SIZE/2), size: [doorW, doorH, doorD] },
+                { pos: new THREE.Vector3(ARENA_SIZE/2, doorH/2, -offset), size: [doorD, doorH, doorW] },
+                { pos: new THREE.Vector3(ARENA_SIZE/2, doorH/2, offset), size: [doorD, doorH, doorW] },
+                { pos: new THREE.Vector3(-ARENA_SIZE/2, doorH/2, -offset), size: [doorD, doorH, doorW] },
+                { pos: new THREE.Vector3(-ARENA_SIZE/2, doorH/2, offset), size: [doorD, doorH, doorW] }
+            ];
+
+            portalConfigs.forEach(config => {
+                const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(...config.size), doorMat);
+                doorMesh.position.copy(config.pos); scene.add(doorMesh);
+                spawnPortals.push(new THREE.Vector3(config.pos.x, 0, config.pos.z));
+            });
+
+            player = new THREE.Mesh(new THREE.SphereGeometry(1.2, 32, 32), new THREE.MeshStandardMaterial({ color: 0x00ffcc, roughness: 0.1 }));
+            player.position.set(0, 1.2, 0); player.castShadow = true;
+            scene.add(player);
+
+            window.addEventListener('keydown', (e) => { if(e.key in keys) keys[e.key] = true; });
+            window.addEventListener('keyup', (e) => { if(e.key in keys) keys[e.key] = false; });
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function setupMobileControls() {
+            const maxRadius = 40;
+            window.addEventListener('touchstart', (e) => {
+                if (gameState !== "PLAYING") return;
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    const touch = e.changedTouches[i];
+                    if (touch.clientX < window.innerWidth / 2 && !touchRight.active) {
+                        touchRight.active = true; touchRight.id = touch.identifier;
+                        touchRight.startX = touch.clientX; touchRight.startY = touch.clientY;
+                        joyRightEl.style.left = `${touchRight.startX - 60}px`; joyRightEl.style.top = `${touchRight.startY - 60}px`; joyRightEl.style.opacity = "1";
+                    } 
+                    else if (touch.clientX >= window.innerWidth / 2 && !touchLeft.active) {
+                        touchLeft.active = true; touchLeft.id = touch.identifier;
+                        touchLeft.startX = touch.clientX; touchLeft.startY = touch.clientY;
+                        joyLeftEl.style.left = `${touch.clientX - 60}px`; joyLeftEl.style.top = `${touch.clientY - 60}px`; joyLeftEl.style.opacity = "1";
+                    }
+                }
+            });
+
+            window.addEventListener('touchmove', (e) => {
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    const touch = e.changedTouches[i];
+                    if (touchLeft.active && touch.identifier === touchLeft.id) {
+                        let dx = touch.clientX - touchLeft.startX; let dy = touch.clientY - touchLeft.startY;
+                        const dist = Math.sqrt(dx*dx + dy*dy);
+                        if(dist > maxRadius) { dx = (dx/dist)*maxRadius; dy = (dy/dist)*maxRadius; }
+                        joyLeftEl.querySelector('.joystick-knob').style.transform = `translate(${dx}px, ${dy}px)`;
+                        touchLeft.moveX = dx / maxRadius; touchLeft.moveY = dy / maxRadius;
+                    }
+                    if (touchRight.active && touch.identifier === touchRight.id) {
+                        let dx = touch.clientX - touchRight.startX; let dy = touch.clientY - touchRight.startY;
+                        const dist = Math.sqrt(dx*dx + dy*dy);
+                        if(dist > maxRadius) { dx = (dx/dist)*maxRadius; dy = (dy/dist)*maxRadius; }
+                        joyRightEl.querySelector('.joystick-knob').style.transform = `translate(${dx}px, ${dy}px)`;
+                        touchRight.moveX = dx / maxRadius; touchRight.moveY = dy / maxRadius;
+                    }
+                }
+            });
+
+            const endTouch = (e) => {
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    const touch = e.changedTouches[i];
+                    if (touchLeft.active && touch.identifier === touchLeft.id) {
+                        touchLeft.active = false; joyLeftEl.style.opacity = "0";
+                        touchLeft.moveX = 0; touchLeft.moveY = 0;
+                    }
+                    if (touchRight.active && touch.identifier === touchRight.id) {
+                        touchRight.active = false; joyRightEl.style.opacity = "0";
+                        touchRight.moveX = 0; touchRight.moveY = 0;
+                    }
+                }
+            };
+            window.addEventListener('touchend', endTouch);
+        }
+
+        function changeMenuState(newState) {
+            gameState = newState;
+            currentMenuButtons.forEach(btn => btn.classList.remove('gamepad-selected'));
+            
+            if (newState === "START") {
+                currentMenuButtons = [document.getElementById('start-btn'), document.getElementById('exit-menu-btn')];
+            } else if (newState === "PAUSED") {
+                currentMenuButtons = [document.getElementById('resume-btn'), document.getElementById('quit-btn')];
+            } else if (newState === "CONFIRM") {
+                currentMenuButtons = [document.getElementById('confirm-no'), document.getElementById('confirm-yes')];
+            } else if (newState === "GAMEOVER") {
+                currentMenuButtons = [document.getElementById('restart-btn'), document.getElementById('gameover-quit-btn')];
+            } else {
+                currentMenuButtons = [];
+            }
+            menuSelectedIndex = 0;
+            updateMenuVisualSelection();
+        }
+
+        function updateMenuVisualSelection() {
+            currentMenuButtons.forEach((btn, idx) => {
+                if (idx === menuSelectedIndex) btn.classList.add('gamepad-selected');
+                else btn.classList.remove('gamepad-selected');
+            });
+        }
+
+        function getGamepadInput() {
+            const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
+            let gp = null;
+            for (let i = 0; i < gamepads.length; i++) { if (gamepads[i]) { gp = gamepads[i]; break; } }
+            if (!gp) return null;
+            
+            const threshold = 0.15;
+            let dpadX = 0;
+            if (gp.buttons[14] && gp.buttons[14].pressed) dpadX = -1;
+            if (gp.buttons[15] && gp.buttons[15].pressed) dpadX = 1;
+
+            return {
+                moveX: Math.abs(gp.axes[0]) > threshold ? gp.axes[0] : dpadX,
+                moveY: Math.abs(gp.axes[1]) > threshold ? gp.axes[1] : 0,
+                camX: Math.abs(gp.axes[2]) > threshold ? gp.axes[2] : 0,
+                camY: Math.abs(gp.axes[3]) > threshold ? gp.axes[3] : 0,
+                buttonA: gp.buttons[0] ? gp.buttons[0].pressed : false,
+                buttonStart: gp.buttons[9] ? gp.buttons[9].pressed : false
+            };
+        }
+
+        function setupMenuEvents() {
+            document.getElementById('start-btn').addEventListener('click', startGame);
+            
+            pauseBtn.addEventListener('click', () => {
+                if(gameState === "PLAYING") {
+                    pauseTimeStart = Date.now();
+                    pauseScreen.classList.remove('hidden');
+                    pauseBtn.classList.add('hidden');
+                    changeMenuState("PAUSED");
+                }
+            });
+            
+            document.getElementById('resume-btn').addEventListener('click', () => {
+                gameState = "PLAYING";
+                gameTimeOffset += (Date.now() - pauseTimeStart);
+                pauseScreen.classList.add('hidden');
+                pauseBtn.classList.remove('hidden');
+                changeMenuState("PLAYING");
+            });
+
+            const triggerQuit = () => {
+                previousState = gameState;
+                startScreen.classList.add('hidden');
+                pauseScreen.classList.add('hidden');
+                gameoverScreen.classList.add('hidden');
+                confirmScreen.classList.remove('hidden');
+                changeMenuState("CONFIRM");
+            };
+
+            document.getElementById('exit-menu-btn').addEventListener('click', triggerQuit);
+            document.getElementById('quit-btn').addEventListener('click', triggerQuit);
+            document.getElementById('gameover-quit-btn').addEventListener('click', triggerQuit);
+
+            document.getElementById('confirm-no').addEventListener('click', () => {
+                confirmScreen.classList.add('hidden');
+                if (previousState === "START") startScreen.classList.remove('hidden');
+                if (previousState === "PAUSED") pauseScreen.classList.remove('hidden');
+                if (previousState === "GAMEOVER") gameoverScreen.classList.remove('hidden');
+                changeMenuState(previousState);
+            });
+
+            document.getElementById('confirm-yes').addEventListener('click', () => {
+                confirmScreen.classList.add('hidden');
+                window.close();
+                location.reload(); 
+            });
+
+            document.getElementById('restart-btn').addEventListener('click', startGame);
+        }
+
+        function updateMenuNavigation(gamepad) {
+            if (!gamepad || currentMenuButtons.length === 0) return;
+
+            if (Math.abs(gamepad.moveX) > 0.6) {
+                if (inputStickReset) {
+                    if (gamepad.moveX > 0) menuSelectedIndex = (menuSelectedIndex + 1) % currentMenuButtons.length;
+                    else menuSelectedIndex = (menuSelectedIndex - 1 + currentMenuButtons.length) % currentMenuButtons.length;
+                    updateMenuVisualSelection();
+                    inputStickReset = false;
+                }
+            } else {
+                inputStickReset = true;
+            }
+
+            if (gamepad.buttonA) {
+                if (inputButtonReset) {
+                    currentMenuButtons[menuSelectedIndex].click();
+                    inputButtonReset = false;
+                }
+            } else {
+                inputButtonReset = true;
+            }
+        }
+
+        function spawnHole() {
+            const holeRadius = 3.5;
+            const holeGeom = new THREE.RingGeometry(0.01, holeRadius, 32);
+            const holeMat = new THREE.MeshBasicMaterial({ color: 0x010103, side: THREE.DoubleSide, transparent: true, opacity: 0.0 });
+            const holeMesh = new THREE.Mesh(holeGeom, holeMat);
+            holeMesh.rotation.x = -Math.PI / 2;
+            const range = (ARENA_SIZE / 2) - 10;
+            holeMesh.position.set((Math.random() - 0.5) * range * 2, 0.02, (Math.random() - 0.5) * range * 2);
+            scene.add(holeMesh);
+            holes.push({ mesh: holeMesh, radius: holeRadius, spawnTime: Date.now(), state: "FADING_IN" });
+        }
+
+        function startGame() {
+            enemies.forEach(enemy => scene.remove(enemy)); enemies = [];
+            holes.forEach(hole => scene.remove(hole.mesh)); holes = [];
+            player.position.set(0, 1.2, 0); player.scale.set(1, 1, 1);
+            cameraAngleX = 0; cameraAngleY = 0.5;
+            
+            startTime = Date.now();
+            gameTimeOffset = 0;
+            lastSpawnTime = Date.now();
+            lastHoleTime = Date.now();
+            survivalTime = 0;
+            enemyBaseSpeed = 0.1;
+            isNewRecord = false;
+            
+            startScreen.classList.add('hidden');
+            gameoverScreen.classList.add('hidden');
+            newRecordText.classList.add('hidden');
+            pauseBtn.classList.remove('hidden');
+            changeMenuState("PLAYING");
+        }
+
+        function gameOver() {
+            pauseBtn.classList.add('hidden');
+            finalTime.innerText = survivalTime;
+            
+            if (survivalTime > bestScore) {
+                bestScore = survivalTime;
+                localStorage.setItem('krosy_best_score', bestScore);
+                bestVal.innerText = bestScore;
+                isNewRecord = true;
+            }
+            finalBest.innerText = bestScore;
+            if (isNewRecord) newRecordText.classList.remove('hidden');
+            gameoverScreen.classList.remove('hidden');
+            for (let w in walls) { walls[w].material.opacity = 1.0; }
+            changeMenuState("GAMEOVER");
+        }
+
+        function spawnEnemy() {
+            const size = 1.2 + Math.random() * 1.5;
+            const enemy = new THREE.Mesh(new THREE.SphereGeometry(size/2, 32, 32), new THREE.MeshStandardMaterial({ color: 0xff0055, roughness: 0.3 }));
+            const randomPortal = spawnPortals[Math.floor(Math.random() * spawnPortals.length)];
+            enemy.position.set(randomPortal.x, size/2, randomPortal.z);
+            
+            enemy.userData = { 
+                speed: Math.min(0.4, enemyBaseSpeed + (Math.random() * 0.03)), 
+                radius: size/2, 
+                isFalling: false 
+            };
+            
+            scene.add(enemy); enemies.push(enemy);
+            cubeCount.innerText = enemies.length;
+        }
+
+        function updateGame() {
+            const gamepad = getGamepadInput();
+            
+            if (gameState !== "PLAYING" && gameState !== "FALLING" && gameState !== "SPLASH") {
+                updateMenuNavigation(gamepad);
+                return;
+            }
+
+            if (gameState === "PLAYING" && gamepad && gamepad.buttonStart) {
+                pauseBtn.click();
+                return;
+            }
+
+            if (gameState === "PLAYING") {
+                survivalTime = Math.floor((Date.now() - startTime - gameTimeOffset) / 1000);
+                timeVal.innerText = survivalTime;
+
+                if (Date.now() - lastSpawnTime > spawnInterval) {
+                    spawnEnemy(); 
+                    lastSpawnTime = Date.now(); 
+                    
+                    if (enemyBaseSpeed < 0.4) {
+                        enemyBaseSpeed += 0.007;
+                        if (enemyBaseSpeed > 0.4) enemyBaseSpeed = 0.4;
+                    }
+                }
+                if (Date.now() - lastHoleTime > 12000 + Math.random() * 3000) {
+                    spawnHole(); lastHoleTime = Date.now();
+                }
+            }
+
+            const now = Date.now();
+            for (let i = holes.length - 1; i >= 0; i--) {
+                let h = holes[i]; let elapsed = now - h.spawnTime;
+                if (h.state === "FADING_IN") {
+                    h.mesh.material.opacity += 0.015;
+                    if (h.mesh.material.opacity >= 1.0) h.state = "ACTIVE";
+                } else if (elapsed > 8000 && h.state === "ACTIVE") {
+                    h.state = "FADING_OUT";
+                } else if (h.state === "FADING_OUT") {
+                    h.mesh.material.opacity -= 0.02;
+                    if (h.mesh.material.opacity <= 0.0) { scene.remove(h.mesh); holes.splice(i, 1); }
+                }
+            }
+
+            let camRotSpeed = 0.04;
+            if (touchLeft.active) {
+                cameraAngleX -= touchLeft.moveX * camRotSpeed; cameraAngleY += touchLeft.moveY * camRotSpeed * 0.5;
+            }
+            if (gamepad) {
+                cameraAngleX -= gamepad.camX * camRotSpeed; cameraAngleY += gamepad.camY * camRotSpeed * 0.5;
+            }
+            cameraAngleY = Math.max(0.1, Math.min(Math.PI / 2 - 0.1, cameraAngleY));
+
+            camera.position.x = player.position.x + cameraDistance * Math.sin(cameraAngleX) * Math.cos(cameraAngleY);
+            camera.position.y = player.position.y + cameraDistance * Math.sin(cameraAngleY);
+            camera.position.z = player.position.z + cameraDistance * Math.cos(cameraAngleX) * Math.cos(cameraAngleY);
+            camera.lookAt(player.position);
+
+            if (gameState === "PLAYING") {
+                const moveSpeed = 0.4; let mx = 0; let mz = 0;
+                if (keys.w || keys.ArrowUp) mz = -1;
+                if (keys.s || keys.ArrowDown) mz = 1;
+                if (keys.a || keys.ArrowLeft) mx = -1;
+                if (keys.d || keys.ArrowRight) mx = 1;
+
+                if (touchRight.active) { mx = touchRight.moveX; mz = touchRight.moveY; }
+                if (gamepad && (gamepad.moveX !== 0 || gamepad.moveY !== 0)) { mx = gamepad.moveX; mz = gamepad.moveY; }
+
+                const forward = new THREE.Vector3(); camera.getWorldDirection(forward); forward.y = 0; forward.normalize();
+                const right = new THREE.Vector3(); right.crossVectors(camera.up, forward).normalize().multiplyScalar(-1);
+
+                player.position.addScaledVector(forward, -mz * moveSpeed);
+                player.position.addScaledVector(right, mx * moveSpeed);
+
+                const border = ARENA_SIZE / 2; const limit = border - 1.2;
+                if (player.position.x > limit) player.position.x = limit;
+                if (player.position.x < -limit) player.position.x = -limit;
+                if (player.position.z > limit) player.position.z = limit;
+                if (player.position.z < -limit) player.position.z = -limit;
+            }
+
+            const border = ARENA_SIZE / 2; const fadeDistance = 70; const minOpacity = 0.200;
+            let distToNorth = Math.abs(player.position.z - (-border));
+            let distToSouth = Math.abs(player.position.z - border);
+            let distToEast = Math.abs(player.position.x - border);
+            let distToWest = Math.abs(player.position.x - (-border));
+
+            walls.north.material.opacity = distToNorth < fadeDistance ? THREE.MathUtils.lerp(minOpacity, 1.0, distToNorth / fadeDistance) : 1.0;
+            walls.south.material.opacity = distToSouth < fadeDistance ? THREE.MathUtils.lerp(minOpacity, 1.0, distToSouth / fadeDistance) : 1.0;
+            walls.east.material.opacity = distToEast < fadeDistance ? THREE.MathUtils.lerp(minOpacity, 1.0, distToEast / fadeDistance) : 1.0;
+            walls.west.material.opacity = distToWest < fadeDistance ? THREE.MathUtils.lerp(minOpacity, 1.0, distToWest / fadeDistance) : 1.0;
+
+            if (gameState === "PLAYING") {
+                for (let h of holes) {
+                    if (h.state !== "FADING_OUT") {
+                        let distToHole = new THREE.Vector2(player.position.x, player.position.z).distanceTo(new THREE.Vector2(h.mesh.position.x, h.mesh.position.z));
+                        if (distToHole < h.radius - 0.4) gameState = "FALLING";
+                    }
+                }
+            }
+
+            if (gameState === "FALLING") {
+                player.position.y -= 0.3; player.scale.multiplyScalar(0.92);
+                if (player.position.y < -4) gameOver();
+            }
+
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const enemy = enemies[i];
+                if (enemy.userData.isFalling) {
+                    enemy.position.y -= 0.25; enemy.scale.multiplyScalar(0.9);
+                    if (enemy.position.y < -4) { scene.remove(enemy); enemies.splice(i, 1); cubeCount.innerText = enemies.length; }
+                    continue;
+                }
+                const dir = new THREE.Vector3().subVectors(player.position, enemy.position); dir.y = 0; dir.normalize();
+                enemy.position.addScaledVector(dir, enemy.userData.speed);
+                
+                for (let h of holes) {
+                    if (h.state !== "FADING_OUT") {
+                        if (new THREE.Vector2(enemy.position.x, enemy.position.z).distanceTo(new THREE.Vector2(h.mesh.position.x, h.mesh.position.z)) < h.radius - 0.2) enemy.userData.isFalling = true;
+                    }
+                }
+                if (gameState === "PLAYING" && !enemy.userData.isFalling) {
+                    if (player.position.distanceTo(enemy.position) < (1.2 + enemy.userData.radius)) { gameOver(); break; }
+                }
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate); updateGame(); renderer.render(scene, camera);
+        }
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+    </script>
+</body>
+</html>
